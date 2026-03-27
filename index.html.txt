@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>تطبيق مشاوير البيت</title>
+    
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="مشاويرنا">
+    
+    <style>
+        :root { --main: #1c1c1e; --gold: #d4af37; --bg: #f2f2f7; --white: #ffffff; }
+        body { font-family: -apple-system, sans-serif; background-color: var(--bg); margin: 0; padding: 20px; color: var(--main); }
+        .container { max-width: 500px; margin: auto; }
+        .header { text-align: center; padding: 10px 0 20px; }
+        .header h1 { font-size: 26px; margin: 0; color: var(--main); }
+
+        /* لوحة الإحصائيات */
+        .stat-card { background: var(--main); color: white; border-radius: 20px; padding: 20px; display: flex; justify-content: space-around; margin-bottom: 20px; box-shadow: 0 8px 16px rgba(0,0,0,0.1); }
+        .stat-item { text-align: center; }
+        .stat-item div { font-size: 11px; opacity: 0.7; margin-bottom: 5px; }
+        .stat-item span { font-size: 22px; font-weight: bold; color: var(--gold); }
+
+        /* نموذج الطلب */
+        .form-card { background: var(--white); border-radius: 20px; padding: 20px; box-shadow: 0 4px 10px rgba(0,0,0,0.05); }
+        label { display: block; margin-bottom: 8px; font-weight: 600; font-size: 14px; color: #555; }
+        input, select { width: 100%; padding: 14px; border: 1px solid #e5e5ea; border-radius: 12px; margin-bottom: 15px; font-size: 16px; box-sizing: border-box; -webkit-appearance: none; }
+        
+        .price-box { background: #fffcf0; border: 1px solid #f9eeb1; border-radius: 12px; padding: 15px; text-align: center; margin-bottom: 15px; }
+        .price-box b { font-size: 24px; color: #b7950b; }
+
+        button { width: 100%; padding: 16px; border: none; border-radius: 15px; font-size: 18px; font-weight: 700; cursor: pointer; transition: 0.2s; }
+        .btn-order { background-color: var(--main); color: white; margin-bottom: 10px; }
+        .btn-order:active { transform: scale(0.97); opacity: 0.8; }
+
+        /* سجل المشاوير */
+        .history-title { font-size: 18px; font-weight: 700; margin: 25px 5px 10px; }
+        .history-item { background: var(--white); border-radius: 15px; padding: 15px; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; border-right: 5px solid var(--gold); }
+        .history-info div { font-size: 15px; font-weight: 600; }
+        .history-info small { color: #8e8e93; font-size: 12px; }
+        .history-price { font-weight: 800; font-size: 16px; }
+        
+        .clear-btn { background: none; color: #ff3b30; font-size: 14px; padding: 10px; text-decoration: none; display: block; text-align: center; width: 100%; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="header">
+        <h1>🏠 مشاوير البيت</h1>
+    </div>
+
+    <div class="stat-card">
+        <div class="stat-item"><div>إجمالي الحساب</div><span id="totalM">0</span> <small>ريال</small></div>
+        <div class="stat-item"><div>مجموع الكيلو</div><span id="totalK">0</span> <small>كم</small></div>
+    </div>
+
+    <div class="form-card">
+        <label>غرض المشوار (مثل: البقالة)</label>
+        <input type="text" id="tripDesc" placeholder="ماذا تريد من المشوار؟">
+
+        <label>المسافة (بالكيلومتر)</label>
+        <input type="number" id="kmInput" placeholder="أدخل المسافة هنا..." oninput="calc()">
+
+        <label>نوع السيارة</label>
+        <select id="carSelect" onchange="calc()">
+            <option value="10">تويوتا يارس 2023 (10 ريال/كم)</option>
+            <option value="15">تويوتا كامري 2025 LE (15 ريال/كم)</option>
+        </select>
+
+        <div class="price-box">
+            حساب البنزين: <b id="currentP">0</b> <b>ريال</b>
+        </div>
+
+        <button class="btn-order" onclick="sendOrder()">إرسال الطلب وحفظه</button>
+    </div>
+
+    <div class="history-title">سجل الحسابات السابق</div>
+    <div id="historyList"></div>
+    <button class="clear-btn" onclick="clearAll()">× تصفير السجل تماماً</button>
+</div>
+
+<script>
+    const MY_PHONE = "966564522403"; // رقمك الذي سيستقبل الرسائل
+
+    function calc() {
+        const km = document.getElementById('kmInput').value;
+        const rate = document.getElementById('carSelect').value;
+        document.getElementById('currentP').innerText = (km * rate) || 0;
+    }
+
+    function sendOrder() {
+        const desc = document.getElementById('tripDesc').value || "مشوار عام";
+        const km = document.getElementById('kmInput').value;
+        const rate = document.getElementById('carSelect').value;
+        const carName = document.getElementById('carSelect').options[document.getElementById('carSelect').selectedIndex].text.split(' ')[0];
+        const cost = km * rate;
+        const timeStr = new Date().toLocaleTimeString('ar-SA', {hour:'2-digit', minute:'2-digit'}) + " | " + new Date().toLocaleDateString('ar-SA');
+
+        if(!km || km <= 0) { alert("لطفاً حدد الكيلومترات"); return; }
+
+        // حفظ في الذاكرة المحلية للجوال
+        const entry = { timeStr, desc, carName, km, cost };
+        let history = JSON.parse(localStorage.getItem('trip_data_v1')) || [];
+        history.unshift(entry);
+        localStorage.setItem('trip_data_v1', JSON.stringify(history));
+
+        updateUI();
+
+        // فتح الواتساب برقمك مباشرة
+        const waText = `*طلب مشوار جديد*%0A📍 الوجهة: ${desc}%0A📏 المسافة: ${km} كم%0A🚗 السيارة: ${carName}%0A💰 التكلفة: ${cost} ريال%0A⏰ الوقت: ${timeStr}`;
+        window.open(`https://wa.me/${MY_PHONE}?text=${waText}`);
+    }
+
+    function updateUI() {
+        const history = JSON.parse(localStorage.getItem('trip_data_v1')) || [];
+        const list = document.getElementById('historyList');
+        let totalMoney = 0; let totalKm = 0;
+        list.innerHTML = "";
+
+        history.forEach(item => {
+            totalMoney += parseFloat(item.cost);
+            totalKm += parseFloat(item.km);
+            list.innerHTML += `
+                <div class="history-item">
+                    <div class="history-info">
+                        <div>${item.desc} <small>(${item.carName})</small></div>
+                        <small>${item.timeStr}</small>
+                    </div>
+                    <div class="history-price">${item.cost} ريال</div>
+                </div>`;
+        });
+
+        document.getElementById('totalM').innerText = totalMoney;
+        document.getElementById('totalK').innerText = totalKm;
+    }
+
+    function clearAll() {
+        if(confirm("هل تريد تصفير جميع الحسابات المسجلة؟")) {
+            localStorage.removeItem('trip_data_v1');
+            updateUI();
+        }
+    }
+
+    window.onload = updateUI;
+</script>
+
+</body>
+</html>
